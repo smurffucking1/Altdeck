@@ -1,4 +1,5 @@
 import { app, BrowserWindow, Menu, session, shell, type Session } from 'electron'
+import { USER_AGENT } from '../../shared/constants'
 import { logger, recordActivity } from '../logger'
 import type { AccountsService } from './accounts'
 
@@ -23,6 +24,24 @@ export class AccountBrowser {
     if (existing && !existing.isDestroyed()) {
       existing.show()
       existing.focus()
+
+      // The vault cookie may have been rotated while this window was open
+      // (manually, or by another launch). Re-seed it and refresh the page so
+      // the window never keeps using a stale session.
+      const current = this.accounts.record(accountId).cookie
+      const existingSession = this.sessions.get(accountId)
+      if (existingSession && current) {
+        try {
+          const cookies = await existingSession.cookies.get({ url: 'https://www.roblox.com' })
+          const seeded = cookies.find((item) => item.name === '.ROBLOSECURITY')
+          if (seeded?.value !== current) {
+            await this.seedCookie(existingSession, current)
+            existing.webContents.reload()
+          }
+        } catch {
+          /* best effort */
+        }
+      }
       return
     }
     if (this.opening.has(accountId)) return
@@ -35,6 +54,9 @@ export class AccountBrowser {
       const ses = session.fromPartition(partition)
       this.sessions.set(accountId, ses)
       this.harden(ses)
+      // Roblox serves a degraded page to the generic Electron user agent.
+      // Present the same desktop Chrome string the HTTP client uses.
+      ses.setUserAgent(USER_AGENT)
       await this.seedCookie(ses, record.cookie)
 
       const browser = new BrowserWindow({

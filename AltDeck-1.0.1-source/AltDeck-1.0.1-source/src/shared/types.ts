@@ -75,6 +75,15 @@ export interface LaunchResult {
   username: string
   ok: boolean
   message: string
+  /** The Place ID actually used (useful when a share link supplied it). */
+  placeId?: string
+}
+
+/** A pasted destination resolved to a launchable place/server. */
+export interface ResolvedTarget {
+  placeId: string
+  linkCode: string
+  gameName: string
 }
 
 export interface ServerInfo {
@@ -218,6 +227,7 @@ export interface BridgeApi {
   }
   roblox: {
     launch(req: LaunchRequest): Promise<LaunchResult[]>
+    resolveTarget(input: string): Promise<ResolvedTarget>
     openBrowser(accountId: string): Promise<void>
     servers(placeId: string): Promise<ServerInfo[]>
     game(placeId: string): Promise<GameInfo | null>

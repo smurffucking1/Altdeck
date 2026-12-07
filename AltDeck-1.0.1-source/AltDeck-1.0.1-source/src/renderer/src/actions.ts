@@ -8,27 +8,63 @@ export function effectiveSelection(): string[] {
   return []
 }
 
-export async function launchAccounts(ids?: string[], overrides?: { placeId?: string; jobId?: string; vip?: boolean }): Promise<void> {  const state = useStore.getState()
+export async function launchAccounts(
+  ids?: string[],
+  overrides?: { placeId?: string; jobId?: string; vip?: boolean }
+): Promise<void> {
+  const state = useStore.getState()
   const accounts = ids && ids.length > 0 ? ids : effectiveSelection()
-  const placeId = overrides?.placeId ?? state.placeId
-  const jobId = overrides?.jobId ?? state.jobId
-  const vip = overrides?.vip ?? state.vip
+  let placeId = (overrides?.placeId ?? state.placeId).trim()
+  let jobId = (overrides?.jobId ?? state.jobId).trim()
+  let vip = overrides?.vip ?? state.vip
 
   if (accounts.length === 0) {
     state.toast('warn', 'Select an account', 'Pick at least one account before launching.')
     return
   }
-  if (!placeId.trim()) {
-    state.toast('warn', 'Enter a Place ID', 'Paste a game link or numeric Place ID.')
+  if (!placeId && !jobId) {
+    state.toast('warn', 'Enter a Place ID', 'Paste a game link, Place ID, or private-server link.')
     return
   }
 
   state.setBusy('launch', true)
   try {
+    const placeIsNumeric = /^\d{3,20}$/.test(placeId)
+    const jobLooksLikeLink =
+      /share|privateServerLinkCode/i.test(jobId) ||
+      (!placeIsNumeric && /^[0-9a-f]{32}$/i.test(jobId))
+
+    // Share links and game URLs do not contain a numeric Place ID until they
+    // are resolved. Do that first so the launch never needs a manual Place ID.
+    if ((placeId && !placeIsNumeric) || jobLooksLikeLink) {
+      try {
+        const resolved = await api.roblox.resolveTarget(placeId && !placeIsNumeric ? placeId : jobId)
+        if (resolved.placeId) placeId = resolved.placeId
+        if (resolved.linkCode) {
+          jobId = resolved.linkCode
+          vip = true
+        }
+        state.setTarget({
+          placeId,
+          jobId,
+          vip,
+          gameName: resolved.gameName
+        })
+      } catch (error) {
+        state.toast('error', 'Could not resolve that link', errorMessage(error))
+        return
+      }
+    }
+
+    if (!/^\d{3,20}$/.test(placeId)) {
+      state.toast('warn', 'Enter a Place ID', 'Paste a game link, Place ID, or private-server link.')
+      return
+    }
+
     const results = await api.roblox.launch({
       accountIds: accounts,
-      placeId: placeId.trim(),
-      jobId: jobId.trim(),
+      placeId,
+      jobId,
       vip
     })
     const ok = results.filter((result) => result.ok)

@@ -74,17 +74,63 @@ export default function TopBar() {
   }, [])
 
   useEffect(() => {
-    if (!placeId || gameName || !/^\d{3,20}$/.test(placeId)) return
+    if (!placeId) return
+
+    if (/^\d{3,20}$/.test(placeId)) {
+      if (gameName) return
+      const timer = setTimeout(async () => {
+        try {
+          const game = await api.roblox.game(placeId)
+          if (game && useStore.getState().placeId === placeId) setTarget({ gameName: game.name })
+        } catch {
+          /* name resolution is cosmetic */
+        }
+      }, 450)
+      return () => clearTimeout(timer)
+    }
+
+    if (!/share|privateServerLinkCode|\/games\//i.test(placeId)) return
     const timer = setTimeout(async () => {
       try {
-        const game = await api.roblox.game(placeId)
-        if (game && useStore.getState().placeId === placeId) setTarget({ gameName: game.name })
+        const resolved = await api.roblox.resolveTarget(placeId)
+        if (useStore.getState().placeId !== placeId) return
+        setTarget({
+          placeId: resolved.placeId,
+          gameName: resolved.gameName,
+          jobId: resolved.linkCode,
+          vip: !!resolved.linkCode
+        })
       } catch {
-        /* name resolution is cosmetic */
+        /* launch reports the actionable error */
       }
-    }, 450)
+    }, 500)
     return () => clearTimeout(timer)
   }, [placeId, gameName, setTarget])
+
+  // A private-server share link pasted into the Job/VIP field also carries the
+  // game, so resolve it in place instead of demanding a separate Place ID.
+  useEffect(() => {
+    if (!jobId) return
+    const looksLikeShare = /share|privateServerLinkCode/i.test(jobId)
+    const bareCodeWithoutPlace = !placeId && /^[0-9a-f]{32}$/i.test(jobId)
+    if (!looksLikeShare && !bareCodeWithoutPlace) return
+
+    const timer = setTimeout(async () => {
+      try {
+        const resolved = await api.roblox.resolveTarget(jobId)
+        if (useStore.getState().jobId !== jobId) return
+        setTarget({
+          placeId: resolved.placeId,
+          jobId: resolved.linkCode,
+          vip: true,
+          gameName: resolved.gameName
+        })
+      } catch {
+        /* launch reports the actionable error */
+      }
+    }, 500)
+    return () => clearTimeout(timer)
+  }, [jobId, placeId, setTarget])
 
   const recent = settings?.recentGames ?? []
   const favorites = settings?.favoriteGames ?? []
@@ -174,7 +220,7 @@ export default function TopBar() {
                 onKeyDown={(event) => {
                   if (event.key === 'Enter') void launchAccounts()
                 }}
-                placeholder="Place ID or game link"
+                placeholder="Place ID, game or private-server link"
                 spellCheck={false}
               />
               {placeId ? (
@@ -225,7 +271,13 @@ export default function TopBar() {
           <div className="job-input" title={vip ? 'Private server link or access code' : 'Job ID or private server link'}>
             <input
               value={jobId}
-              onChange={(event) => setTarget({ jobId: event.target.value, vip: event.target.value.includes('privateServerLinkCode') })}
+              onChange={(event) => {
+                const value = event.target.value
+                setTarget({
+                  jobId: value,
+                  vip: /privateServerLinkCode|\/share\?|share_links|^[0-9a-f]{32}$/i.test(value)
+                })
+              }}
               placeholder="Job ID / VIP link (optional)"
               spellCheck={false}
               onKeyDown={(event) => {

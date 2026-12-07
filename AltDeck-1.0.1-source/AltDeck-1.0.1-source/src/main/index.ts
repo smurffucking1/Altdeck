@@ -295,7 +295,3 @@ app.on('before-quit', () => {
   void api?.stop()
   disposeIpc()
 })
-
-app.on('web-contents-created', (_event, contents) => {
-  contents.on('will-navigate', (event) => event.preventDefault())
-})

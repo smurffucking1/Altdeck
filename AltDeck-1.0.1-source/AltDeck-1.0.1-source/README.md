@@ -1,3 +1,7 @@
+hi creator here
+
+send issues or suggestions to https://discord.gg/SA56PEFwaz
+
 # AltDeck
 
 A secure, modern Roblox account manager for Windows. Keep all of your alts in one encrypted
@@ -87,7 +91,8 @@ AltDeck keeps the useful mechanics and rebuilds everything around them:
 - **Per-account cookie sessions** — each account has its own `.ROBLOSECURITY`, its own CSRF token
   cache, and its own authentication ticket request. There is no shared cookie jar.
 - **Profile hydration** — username, display name, user ID, and avatar are fetched after validation.
-- **Launch anything** — numeric Place ID, full game URL, Job ID, or private-server link.
+- **Launch anything** — numeric Place ID, full game URL, Job ID, legacy `?privateServerLinkCode=`
+  links, and current `/share?code=…&type=Server` private-server invites (resolved for you).
 - **Batch launch** — multi-select accounts and join them all with a configurable stagger.
 - **Random server** — optionally pick a non-full public server for each launch.
 - **Multi-instance** — a hidden helper holds `ROBLOX_singletonEvent` (and the legacy mutex) for the
@@ -198,9 +203,13 @@ implements it with strict isolation and no secret leakage to the UI.
    other sessions and returns a new `.ROBLOSECURITY`, which replaces the stored one. This keeps
    rarely used accounts from silently expiring.
 
-Private servers use `RequestPrivateGame` with the link's `linkCode` and the page's `accessCode`.
-VIP links are parsed, including pasted `?privateServerLinkCode=...` URLs. Follow-user launches are
-supported by the launcher API, though not exposed in the current UI.
+Private servers use `RequestPrivateGame` with the invitation's `linkCode` and the account's
+`accessCode`. Both legacy `?privateServerLinkCode=...` links and current
+`/share?code=…&type=Server` invites are accepted with no manual Place ID: the share code is resolved
+through `POST /sharelinks/v1/resolve-link` with a working account, the universe's root place is
+looked up, and the access code comes from
+`GET /v1/games/{placeId}/private-servers?linkCode=…` (with the game page as a fallback). Follow-user
+launches are supported by the launcher API, though not exposed in the current UI.
 
 ### Account browser
 
@@ -208,10 +217,12 @@ supported by the launcher API, though not exposed in the current UI.
 
 - a dedicated in-memory session partition (`altdeck-browser-<account id>`),
 - `.ROBLOSECURITY` seeded with `session.cookies.set` before the page loads,
+- a desktop Chrome user agent (Roblox renders a degraded page for the default Electron one),
 - no preload, no Node, permissions denied, downloads denied,
-- top-level navigation restricted to `https://*.roblox.com`; other links open in the system browser,
+- top-level navigation allowed inside `https://*.roblox.com`; other links open in the system browser,
 - the partition is cleared and discarded when the window closes or the vault locks,
-- if Roblox rotates the cookie during the browsing session, the vault copy is updated.
+- if Roblox rotates the cookie during the browsing session, the vault copy is updated, and reopening
+  a window with a rotated cookie re-seeds it and reloads the page.
 
 The cookie never enters the renderer; the window is just a normal, isolated browser.
 

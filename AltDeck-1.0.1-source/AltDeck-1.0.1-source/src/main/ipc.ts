@@ -369,18 +369,24 @@ export function registerIpc(ctx: IpcContext): void {
     'roblox:launch',
     wrap(async (request: LaunchRequest) => {
       const results = await ctx.launcher.launch(request)
-      if (results.some((result) => result.ok)) {
-        patchSettings({ lastPlaceId: request.placeId })
+      const placeId = results.find((result) => result.ok && result.placeId)?.placeId ?? request.placeId
+      if (results.some((result) => result.ok) && /^\d{3,20}$/.test(placeId)) {
+        patchSettings({ lastPlaceId: placeId })
         try {
-          const game = await fetchGameInfo(request.placeId)
-          rememberGame(request.placeId, game?.name ?? `Place ${request.placeId}`, game?.thumbnail ?? null)
+          const game = await fetchGameInfo(placeId)
+          rememberGame(placeId, game?.name ?? `Place ${placeId}`, game?.thumbnail ?? null)
         } catch {
-          rememberGame(request.placeId, `Place ${request.placeId}`, null)
+          rememberGame(placeId, `Place ${placeId}`, null)
         }
       }
       broadcast('accounts:changed')
       return results
     })
+  )
+
+  ipcMain.handle(
+    'roblox:resolveTarget',
+    wrap(async (input: string) => ctx.launcher.resolveTarget(input))
   )
 
   ipcMain.handle(
@@ -564,6 +570,7 @@ export function disposeIpc(): void {
     'accounts:reorderGroups',
     'accounts:reorder',
     'roblox:launch',
+    'roblox:resolveTarget',
     'roblox:openBrowser',
     'roblox:servers',
     'roblox:kill',

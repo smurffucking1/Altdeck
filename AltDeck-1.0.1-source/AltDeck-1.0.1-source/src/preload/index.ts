@@ -53,6 +53,7 @@ const api: BridgeApi = {
   },
   roblox: {
     launch: (request) => invoke('roblox:launch', request),
+    resolveTarget: (input) => invoke('roblox:resolveTarget', input),
     openBrowser: (accountId) => invoke('roblox:openBrowser', accountId),
     servers: (placeId) => invoke('roblox:servers', placeId),
     game: (placeId) => invoke('roblox:game', placeId),
