@@ -1,3 +1,7 @@
+hi creator here
+
+send issues or suggestions to https://discord.gg/SA56PEFwaz
+
 # AltDeck
 
 A secure, modern Roblox account manager for Windows. Keep all of your alts in one encrypted
