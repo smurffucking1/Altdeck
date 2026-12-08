@@ -5,6 +5,8 @@ import type { AccountsService } from './accounts'
 import { isPlayerProtocol, openPlayerProtocol } from './playerProtocol'
 
 const ROBLOX_URL = /^https:\/\/([a-z0-9-]+\.)*roblox\.com([/:?#]|$)/i
+/** A real launch link carries a ticket or a place-launcher URL; a bare probe does not. */
+const LAUNCH_QUERY = /(?:^|[+&])(?:gameinfo|placelauncherurl):/i
 const HOME = 'https://www.roblox.com/home'
 
 /**
@@ -90,10 +92,16 @@ export class AccountBrowser {
        * Sends a `roblox-player:` / `roblox:` link to Windows. The in-app
        * browser never starts a client on its own: Chromium treats those links
        * as external protocols and Electron surfaces them as
-       * `will-frame-navigate`, which is what the Play button needs.
+       * `will-frame-navigate`.
+       *
+       * Roblox launches from a hidden iframe (`iframe.src = 'roblox-player:…'`),
+       * so subframe navigations must be forwarded too. Those are only accepted
+       * when they carry a ticket/place launcher — a bare probe used for client
+       * detection is ignored.
        */
-      const handOff = (url: string): boolean => {
+      const handOff = (url: string, isMainFrame: boolean): boolean => {
         if (!isPlayerProtocol(url)) return false
+        if (!isMainFrame && !LAUNCH_QUERY.test(url)) return false
         if (!ROBLOX_URL.test(browser.webContents.getURL())) {
           logger.warn('Blocked a Roblox launch link from a page that is not roblox.com')
           return false
@@ -120,19 +128,19 @@ export class AccountBrowser {
       }
 
       browser.webContents.setWindowOpenHandler(({ url }) => {
-        if (handOff(url)) return { action: 'deny' }
+        if (handOff(url, true)) return { action: 'deny' }
         if (ROBLOX_URL.test(url)) void browser.loadURL(url)
         else if (url.startsWith('https://')) void shell.openExternal(url)
         return { action: 'deny' }
       })
 
       browser.webContents.on('will-frame-navigate', (details) => {
-        if (details.isMainFrame && handOff(details.url)) details.preventDefault()
+        if (handOff(details.url, details.isMainFrame)) details.preventDefault()
       })
 
       const guard = (event: Electron.Event, url: string): void => {
         if (url === 'about:blank') return
-        if (handOff(url)) {
+        if (handOff(url, true)) {
           event.preventDefault()
           return
         }
