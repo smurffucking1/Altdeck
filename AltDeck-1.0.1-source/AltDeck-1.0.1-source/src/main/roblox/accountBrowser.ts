@@ -2,6 +2,7 @@ import { app, BrowserWindow, Menu, session, shell, type Session } from 'electron
 import { USER_AGENT } from '../../shared/constants'
 import { logger, recordActivity } from '../logger'
 import type { AccountsService } from './accounts'
+import { isPlayerProtocol, openPlayerProtocol } from './playerProtocol'
 
 const ROBLOX_URL = /^https:\/\/([a-z0-9-]+\.)*roblox\.com([/:?#]|$)/i
 const HOME = 'https://www.roblox.com/home'
@@ -83,14 +84,58 @@ export class AccountBrowser {
 
       browser.setMenu(this.buildMenu(browser, record.userId))
 
+      let lastHandoffUrl = ''
+      let lastHandoffAt = 0
+      /**
+       * Sends a `roblox-player:` / `roblox:` link to Windows. The in-app
+       * browser never starts a client on its own: Chromium treats those links
+       * as external protocols and Electron surfaces them as
+       * `will-frame-navigate`, which is what the Play button needs.
+       */
+      const handOff = (url: string): boolean => {
+        if (!isPlayerProtocol(url)) return false
+        if (!ROBLOX_URL.test(browser.webContents.getURL())) {
+          logger.warn('Blocked a Roblox launch link from a page that is not roblox.com')
+          return false
+        }
+        const now = Date.now()
+        // A single click can surface as both a frame navigation and a window
+        // open; only hand the same link to Windows once.
+        if (url === lastHandoffUrl && now - lastHandoffAt < 2000) return true
+        lastHandoffUrl = url
+        lastHandoffAt = now
+
+        void openPlayerProtocol(url)
+          .then((method) => logger.info(`In-app browser launch handed to Windows (${method})`))
+          .catch((error) => {
+            const message = (error as Error).message
+            logger.error(`In-app browser launch failed: ${message}`)
+            recordActivity(
+              'error',
+              `Could not open the Roblox client from the in-app browser: ${message}`,
+              record.username
+            )
+          })
+        return true
+      }
+
       browser.webContents.setWindowOpenHandler(({ url }) => {
+        if (handOff(url)) return { action: 'deny' }
         if (ROBLOX_URL.test(url)) void browser.loadURL(url)
         else if (url.startsWith('https://')) void shell.openExternal(url)
         return { action: 'deny' }
       })
 
+      browser.webContents.on('will-frame-navigate', (details) => {
+        if (details.isMainFrame && handOff(details.url)) details.preventDefault()
+      })
+
       const guard = (event: Electron.Event, url: string): void => {
         if (url === 'about:blank') return
+        if (handOff(url)) {
+          event.preventDefault()
+          return
+        }
         if (!ROBLOX_URL.test(url)) {
           event.preventDefault()
           if (url.startsWith('https://')) void shell.openExternal(url)

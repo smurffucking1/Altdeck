@@ -1,12 +1,13 @@
-import { clipboard, shell } from 'electron'
+import { clipboard } from 'electron'
 import { execFile } from 'node:child_process'
 import { promisify } from 'node:util'
 import type { LaunchRequest, LaunchResult, ResolvedTarget, Settings } from '../../shared/types'
 import { ROBLOX } from '../../shared/constants'
-import { recordActivity } from '../logger'
+import { logger, recordActivity } from '../logger'
 import type { AccountsService } from './accounts'
 import { describeStatus, RobloxError, type RobloxSession } from './http'
 import type { MutexHolder } from './mutex'
+import { openPlayerProtocol, readPlayerCommand } from './playerProtocol'
 import type { RobloxProcessTracker } from './processes'
 import { fetchGameInfo, pickRandomServer } from './servers'
 
@@ -118,16 +119,10 @@ export class Launcher {
   ) {}
 
   async isProtocolRegistered(): Promise<boolean> {
-    if (this.protocolChecked !== null) return this.protocolChecked
-    try {
-      await execFileAsync('reg', ['query', 'HKCR\\roblox-player\\shell\\open\\command'], {
-        windowsHide: true,
-        timeout: 5000
-      })
-      this.protocolChecked = true
-    } catch {
-      this.protocolChecked = false
-    }
+    // Only a positive result is cached: installing Roblox (or switching to a
+    // bootstrapper) while AltDeck is running must not keep failing forever.
+    if (this.protocolChecked) return true
+    this.protocolChecked = (await readPlayerCommand()) !== null
     return this.protocolChecked
   }
 
@@ -296,7 +291,9 @@ export class Launcher {
       throw new Error('Enter a valid Place ID, game link, or VIP server link')
     }
     if (!(await this.isProtocolRegistered())) {
-      throw new Error('Roblox is not installed (roblox-player protocol is missing). Install the Roblox Player first.')
+      throw new Error(
+        'Roblox is not installed, or its roblox-player link handler is broken. Install the Roblox Player (or run your bootstrapper once) and try again.'
+      )
     }
     if (settings.multiInstance) await this.mutex.start()
 
@@ -341,7 +338,8 @@ export class Launcher {
         }
 
         const url = this.buildUrl(ticket, { ...target, jobId, accessCode }, record.browserTrackerId)
-        await shell.openExternal(url)
+        const method = await openPlayerProtocol(url)
+        logger.info(`Handed the launch link for @${record.username} to Windows (${method})`)
         this.accounts.markLaunched(record.id)
         recordActivity('info', `Launched @${record.username}`, record.username)
         results.push({

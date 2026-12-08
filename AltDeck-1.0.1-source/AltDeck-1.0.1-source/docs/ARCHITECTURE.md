@@ -30,6 +30,7 @@ AltDeck is an Electron application with three trust zones:
 | `src/main/roblox/accounts.ts` | Account CRUD, validation, projections for the UI |
 | `src/main/roblox/loginBrowser.ts` | Isolated Roblox sign-in window, cookie + optional password capture |
 | `src/main/roblox/launcher.ts` | Target parsing, launch URI, auto-close, kill, dev join links |
+| `src/main/roblox/playerProtocol.ts` | `roblox-player:` link hand-off: registry lookup, shell → direct handler → `rundll32` fallbacks |
 | `src/main/roblox/mutex.ts` | Hidden PowerShell holder for Roblox's singleton objects |
 | `src/main/roblox/processes.ts` | `RobloxPlayerBeta.exe` scan, PID ↔ BrowserTrackerID mapping |
 | `src/main/roblox/servers.ts` | Public server list, join-smallest, game search/info, icons |
@@ -72,7 +73,7 @@ renderer: launch({accountIds, placeId, jobId, vip})
             optional: resolve VIP accessCode
             optional: pick random public server
             build roblox-player:1+launchmode:play+gameinfo:<ticket>+...
-            shell.openExternal(uri)
+            openPlayerProtocol(uri)   // shell → registered handler → rundll32
             mark lastUsedAt
   OS:     Roblox Player handles the URI and starts a client
   main:   process tracker maps -b <tracker> → PID

@@ -211,6 +211,12 @@ looked up, and the access code comes from
 `GET /v1/games/{placeId}/private-servers?linkCode=…` (with the game page as a fallback). Follow-user
 launches are supported by the launcher API, though not exposed in the current UI.
 
+If a launch link appears to do nothing, check `logs/app.log`: every hand-off records which method
+Windows accepted. AltDeck reads `HKCR\roblox-player\shell\open\command` (plus the `HKCU`/`HKLM`
+copies) and, when the normal shell hand-off is refused, starts that launcher directly before falling
+back to `rundll32 url.dll,FileProtocolHandler`. A registration pointing at a deleted file is skipped,
+so reinstall Roblox — or run your bootstrapper once — to re-register the protocol.
+
 ### Account browser
 
 "Open browser" creates a separate `BrowserWindow` for one account:
@@ -220,6 +226,8 @@ launches are supported by the launcher API, though not exposed in the current UI
 - a desktop Chrome user agent (Roblox renders a degraded page for the default Electron one),
 - no preload, no Node, permissions denied, downloads denied,
 - top-level navigation allowed inside `https://*.roblox.com`; other links open in the system browser,
+- Play / Join inside the window hands the page's `roblox-player:` link to Windows, so the game starts
+  in the account the window is signed in as (the stock Player, Bloxstrap, and Fishstrap all work),
 - the partition is cleared and discarded when the window closes or the vault locks,
 - if Roblox rotates the cookie during the browsing session, the vault copy is updated, and reopening
   a window with a rotated cookie re-seeds it and reloads the page.
