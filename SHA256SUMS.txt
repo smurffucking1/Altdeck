@@ -1,2 +1,2 @@
-0f7c8584fd2e1573cf6bdecfca9ecbf032ad0f36b222972f36799a326f749bda  AltDeck-1.0.1-x64.exe
-21c0b64b6e277a7e1d6fa16398757eb2e8b318e130dadd5f9f75450e5dd2a903  AltDeck-1.0.1-source.zip
+8de04ec6d49f791613532ac8fd17050fac5f5e7f5d2b24e21fc23f3ddaddf2ba  AltDeck-1.0.2-x64.exe
+5a41901d36cb7fd0983ca0e3e1f44e523d195b698ee8e681e0bad8bbf7fae1e9  AltDeck-1.0.2-source.zip

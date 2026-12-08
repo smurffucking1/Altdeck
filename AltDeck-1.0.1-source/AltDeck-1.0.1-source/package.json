@@ -1,7 +1,7 @@
 {
   "name": "altdeck",
   "productName": "AltDeck",
-  "version": "1.0.1",
+  "version": "1.0.2",
   "description": "A secure, modern desktop account manager for Roblox.",
   "main": "./out/main/index.js",
   "author": "AltDeck",

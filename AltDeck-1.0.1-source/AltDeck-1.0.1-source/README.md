@@ -34,8 +34,8 @@ this README.
 
 | File | What it is |
 | --- | --- |
-| `AltDeck-1.0.0-x64.exe` | Windows installer (unsigned) |
-| `AltDeck-1.0.0-source.zip` | Complete MIT source, ready to build |
+| `AltDeck-1.0.2-x64.exe` | Windows installer (unsigned) |
+| `AltDeck-1.0.2-source.zip` | Complete MIT source, ready to build |
 | `SHA256SUMS.txt` | Hashes for both files |
 | `BUILDING.md` | Build, test, and packaging instructions |
 
@@ -314,12 +314,12 @@ Full details, threat model, and known gaps: [SECURITY.md](SECURITY.md).
 1. Verify the installer against `SHA256SUMS.txt`:
 
    ```powershell
-   Get-FileHash .\AltDeck-1.0.0-x64.exe -Algorithm SHA256
+   Get-FileHash .\AltDeck-1.0.2-x64.exe -Algorithm SHA256
    ```
 
    In the source tree the same file is under `release\`.
 
-2. Run `AltDeck-1.0.0-x64.exe`. It is a per-user NSIS installer and lets you choose the install
+2. Run `AltDeck-1.0.2-x64.exe`. It is a per-user NSIS installer and lets you choose the install
    directory. The build is **unsigned**, so Windows SmartScreen may warn.
 3. Create a vault password on first launch. No Node.js is needed.
 
